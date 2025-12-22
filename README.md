@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # RAG System for Customer Support Agent
 
 A robust, production-ready RAG (Retrieval-Augmented Generation) system built with **LangChain** for customer support applications.
@@ -173,3 +174,7 @@ python examples.py
 ## License
 
 MIT
+=======
+# CUSTOMER_AI_AGENT_BAAKI
+THIS REPOSITORY CONSIST OF ALL THE FILES RELATED TO CUSTOMER FACING AGENT FOR OUR PROJECT "BAAKI"
+>>>>>>> 03c69bf9131e69454bbecbb5d6be6a4b6633696c
