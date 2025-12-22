@@ -81,6 +81,30 @@ from .rag_service import (
     create_api_app,
 )
 
+# Database (Supabase)
+from .database import (
+    SupabaseClient,
+    CustomerDB,
+    QueryDB,
+    TicketDB,
+    Priority,
+    TicketStatus,
+    get_db,
+    should_create_ticket,
+    classify_query_priority,
+)
+
+# Agent Tools
+from .agent_tools import (
+    CustomerSupportToolkit,
+    RAGTools,
+    TicketTools,
+    QueryTrackingTools,
+    ToolResult,
+    get_all_tools,
+    get_toolkit,
+)
+
 __version__ = "1.0.0"
 __all__ = [
     # Config
@@ -122,4 +146,24 @@ __all__ = [
     "create_rag_tool",
     "create_rag_tools",
     "create_api_app",
+    
+    # Database
+    "SupabaseClient",
+    "CustomerDB",
+    "QueryDB",
+    "TicketDB",
+    "Priority",
+    "TicketStatus",
+    "get_db",
+    "should_create_ticket",
+    "classify_query_priority",
+    
+    # Agent Tools
+    "CustomerSupportToolkit",
+    "RAGTools",
+    "TicketTools",
+    "QueryTrackingTools",
+    "ToolResult",
+    "get_all_tools",
+    "get_toolkit",
 ]

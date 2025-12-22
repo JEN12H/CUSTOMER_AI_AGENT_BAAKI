@@ -57,7 +57,7 @@ print("⏳ Initializing RAG service...")
 service = RAGService(config=config, system_prompt=SYSTEM_PROMPT)
 
 # Load PDF
-pdf_path = r"C:\Users\jenish\Downloads\HOSTEL FEE RECEIPT.pdf"
+pdf_path = r"C:\Users\jenish\OneDrive\Desktop\faqsfienglish .pdf"
 print(f"📄 Loading: {pdf_path}")
 
 loader = PDFLoader()

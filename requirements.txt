@@ -40,3 +40,6 @@ requests>=2.31.0
 # ============== API Service ==============
 fastapi>=0.104.0
 uvicorn>=0.24.0
+
+# ============== Database (Supabase) ==============
+supabase>=2.0.0
