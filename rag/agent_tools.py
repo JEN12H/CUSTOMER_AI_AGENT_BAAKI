@@ -357,14 +357,18 @@ class TicketTools:
     def get_ticket(
         self,
         ticket_number: Optional[str] = None,
-        ticket_id: Optional[str] = None
+        ticket_id: Optional[str] = None,
+        customer_email: Optional[str] = None
     ) -> ToolResult:
         """
         Get details of a support ticket.
         
+        🔒 Security: If customer_email is provided, verifies ticket ownership.
+        
         Args:
             ticket_number: Ticket number (e.g., TKT-20231222-0001)
             ticket_id: Ticket UUID
+            customer_email: Email for ownership verification
             
         Returns:
             ToolResult with ticket details
@@ -389,6 +393,19 @@ class TicketTools:
                     message="Ticket not found",
                     error="No ticket with the given identifier"
                 )
+            
+            # 🔒 SECURITY: Verify ownership if email provided
+            if customer_email:
+                ticket_customer_id = ticket.get("customer_id")
+                if ticket_customer_id:
+                    customer = self.db.customers.get_by_id(ticket_customer_id)
+                    if customer and customer.get("email", "").lower() != customer_email.lower():
+                        return ToolResult(
+                            success=False,
+                            data=None,
+                            message="Access denied. This ticket does not belong to your account.",
+                            error="Unauthorized access"
+                        )
             
             return ToolResult(
                 success=True,

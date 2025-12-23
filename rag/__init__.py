@@ -105,6 +105,19 @@ from .agent_tools import (
     get_toolkit,
 )
 
+# AI Agent
+from .customer_agent import (
+    CustomerAgent,
+    AgentConfig,
+    AgentResponse,
+    AgentState,
+    create_agent,
+    quick_handle,
+)
+
+# REST API
+from .api import app as agent_api, run_server
+
 __version__ = "1.0.0"
 __all__ = [
     # Config
@@ -166,4 +179,17 @@ __all__ = [
     "ToolResult",
     "get_all_tools",
     "get_toolkit",
+    
+    # AI Agent
+    "CustomerAgent",
+    "AgentConfig",
+    "AgentResponse",
+    "AgentState",
+    "create_agent",
+    "quick_handle",
+    
+    # REST API
+    "agent_api",
+    "run_server",
 ]
+

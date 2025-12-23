@@ -170,6 +170,180 @@ See `examples.py` for complete usage examples:
 python examples.py
 ```
 
+## 🤖 AI Agent - Automatic Ticket Creation
+
+The package includes an autonomous AI Agent that can automatically handle customer queries and create tickets.
+
+### Quick Start
+
+```bash
+# Run the agent in interactive mode
+python run_agent.py
+
+# Run demo scenarios
+python run_agent.py --demo
+```
+
+### Usage in Code
+
+```python
+from rag import CustomerAgent, AgentConfig, create_agent
+
+# Simple usage
+agent = create_agent()
+response = agent.handle_query(
+    "My payment failed and I need a refund!",
+    customer_email="user@example.com"
+)
+
+print(response.answer)
+if response.ticket_created:
+    print(f"Ticket: {response.ticket_number}")
+```
+
+### Customizing the Agent
+
+```python
+from rag import CustomerAgent, AgentConfig
+
+config = AgentConfig(
+    llm_provider="ollama",  # default, or "groq"
+    llm_model="llama3.2",   # or phi, mistral, etc.
+    auto_create_tickets=True,
+    confidence_threshold=0.5,
+    escalation_keywords=["refund", "urgent", "manager"]
+)
+
+agent = CustomerAgent(config=config)
+```
+
+### What the Agent Does
+
+1. **Understands Queries**: Uses LLM to understand customer intent
+2. **Searches Knowledge Base**: Finds relevant answers from your docs
+3. **Auto-Creates Tickets**: Triggers on urgent/billing/security issues
+4. **Tracks Interactions**: Logs everything to Supabase
+5. **Escalates When Needed**: Detects when human help is required
+
+### Automatic Ticket Triggers
+
+The agent automatically creates tickets when:
+- Customer mentions billing, refunds, or payments
+- Security concerns (hacked, fraud, stolen)
+- Customer requests human/manager
+- Knowledge base doesn't have an answer
+- Urgent/emergency language detected
+
+## Environment Variables
+
+Add these to your `.env` file:
+
+```env
+# Required for ticket storage (Supabase)
+SUPABASE_URL=your_supabase_url
+SUPABASE_ANON_KEY=your_anon_key
+
+# Optional: Groq API (if not using Ollama)
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+## 🌐 REST API Endpoints
+
+The package includes a FastAPI server for integrating the agent into any application.
+
+### Starting the API Server
+
+```bash
+# Option 1: Using python module
+python -m rag.api
+
+# Option 2: Using uvicorn directly
+uvicorn rag.api:app --reload --port 8000
+
+# Option 3: From code
+from rag import run_server
+run_server(port=8000)
+```
+
+### API Documentation
+
+Once running, visit:
+- **Swagger UI**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+### Available Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/chat` | Send message to AI agent |
+| `POST` | `/tickets` | Create a ticket directly |
+| `GET` | `/tickets` | List open tickets |
+| `GET` | `/tickets/{number}` | Get ticket details |
+| `POST` | `/session/reset` | Reset conversation |
+| `GET` | `/session/status` | Get session info |
+| `POST` | `/knowledge/query` | Search knowledge base |
+| `POST` | `/knowledge/answer` | Get FAQ answer |
+| `GET` | `/health` | Health check |
+
+### Example: Chat with Agent
+
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "My payment failed and I need help!",
+    "customer_email": "user@example.com"
+  }'
+```
+
+**Response:**
+```json
+{
+  "answer": "I understand you're having payment issues...",
+  "ticket_created": true,
+  "ticket_number": "TKT-20231223-0001",
+  "priority": "high",
+  "confidence": 0.6,
+  "tools_used": ["answer_faq", "create_support_ticket"],
+  "session_id": "abc-123-def"
+}
+```
+
+### Example: Create Ticket
+
+```bash
+curl -X POST http://localhost:8000/tickets \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Cannot access account",
+    "description": "User reports login issues after password reset",
+    "priority": "high",
+    "customer_email": "user@example.com"
+  }'
+```
+
+### Using from JavaScript/Frontend
+
+```javascript
+// Chat with the agent
+const response = await fetch('http://localhost:8000/chat', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    message: 'How do I reset my password?',
+    customer_email: 'user@example.com',
+    session_id: sessionId  // Optional: for conversation continuity
+  })
+});
+
+const data = await response.json();
+console.log(data.answer);
+
+if (data.ticket_created) {
+  console.log(`Ticket created: ${data.ticket_number}`);
+}
+```
+
 ## License
 
 MIT
