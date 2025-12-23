@@ -10,8 +10,8 @@ from rag import RAGService, RAGConfig
 from rag.data_ingestion import PDFLoader
 
 config = RAGConfig(
-    ollama_embedding_model="mxbai-embed-large",
-    ollama_llm_model="phi",
+    ollama_embedding_model="nomic-embed-text:v1.5",
+    ollama_llm_model="gpt-oss:20b-cloud",
     embedding_provider="ollama",
     llm_provider="ollama",
     ollama_base_url="http://localhost:11434",
@@ -57,7 +57,7 @@ print("⏳ Initializing RAG service...")
 service = RAGService(config=config, system_prompt=SYSTEM_PROMPT)
 
 # Load PDF
-pdf_path = r"C:\Users\jenish\OneDrive\Desktop\faqsfienglish .pdf"
+pdf_path = r"docs\faqsfienglish .pdf"
 print(f"📄 Loading: {pdf_path}")
 
 loader = PDFLoader()

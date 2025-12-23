@@ -1,45 +1,7 @@
-"""
-Agent Tools Module - Unified Tools for Customer Support Agent
-
-This module provides ready-to-use tools for AI agents to:
-1. Answer customer FAQs using RAG (Retrieval-Augmented Generation)
-2. Create and manage support tickets
-3. Track customer queries
-4. Handle customer information
-
-These tools can be integrated with:
-- LangChain agents
-- LlamaIndex agents
-- Custom agent implementations
-- Any AI framework that supports function calling
-
-Usage with LangChain:
-    from rag.agent_tools import get_all_tools
-    
-    tools = get_all_tools()
-    agent = initialize_agent(tools, llm, agent=AgentType.STRUCTURED_CHAT_ZERO_SHOT_REACT_DESCRIPTION)
-    
-    # Run agent
-    result = agent.run("My payment failed and I need help!")
-
-Usage with Google ADK (Agent Development Kit):
-    from rag.agent_tools import CustomerSupportToolkit
-    
-    toolkit = CustomerSupportToolkit()
-    # Use toolkit.tools for function calling
-"""
-
 import logging
 from typing import Any, Dict, List, Optional, Callable
 from dataclasses import dataclass
 from enum import Enum
-
-logger = logging.getLogger(__name__)
-
-
-# ============================================
-# Tool Result Models
-# ============================================
 
 @dataclass
 class ToolResult:
@@ -735,11 +697,6 @@ class QueryTrackingTools:
                 error=str(e)
             )
 
-
-# ============================================
-# Customer Support Toolkit - Unified Interface
-# ============================================
-
 class CustomerSupportToolkit:
     """
     Complete toolkit for customer support automation.
@@ -786,7 +743,7 @@ class CustomerSupportToolkit:
     
     def answer_customer_question(
         self,
-        question: str,
+        query: str,
         customer_email: Optional[str] = None,
         auto_create_ticket: bool = True
     ) -> Dict[str, Any]:
@@ -801,7 +758,7 @@ class CustomerSupportToolkit:
         5. Creates a ticket if needed
         
         Args:
-            question: The customer's question
+            query: The customer's question/query
             customer_email: Customer's email (for tracking)
             auto_create_ticket: Whether to auto-create tickets for urgent issues
             
@@ -822,7 +779,7 @@ class CustomerSupportToolkit:
         }
         
         # 1. Answer the question using RAG
-        rag_result = self.rag_tools.answer_faq(question)
+        rag_result = self.rag_tools.answer_faq(query)
         
         if rag_result.success:
             result["answer"] = rag_result.data["answer"]
@@ -836,13 +793,13 @@ class CustomerSupportToolkit:
             result["needs_human"] = True
         
         # 2. Classify priority
-        priority = classify_query_priority(question)
+        priority = classify_query_priority(query)
         result["priority"] = priority.value
         
         # 3. Log the query if enabled
         if self.auto_log_queries:
             log_result = self.query_tools.log_query(
-                query_text=question,
+                query_text=query,
                 response_text=result["answer"],
                 customer_email=customer_email,
                 confidence_score=result["confidence"],
@@ -857,8 +814,8 @@ class CustomerSupportToolkit:
             self.auto_ticket_threshold
         ):
             ticket_result = self.ticket_tools.create_ticket(
-                title=f"[AUTO] {question[:50]}...",
-                description=f"Customer Question:\n{question}\n\nAI Response:\n{result['answer']}",
+                title=f"[AUTO] {query[:50]}...",
+                description=f"Customer Query:\n{query}\n\nAI Response:\n{result['answer']}",
                 priority=priority.value,
                 customer_email=customer_email,
                 category="auto_generated"
@@ -1023,152 +980,362 @@ class CustomerSupportToolkit:
         """
         Get tool definitions for function-calling LLMs (OpenAI, Gemini, etc.)
         
+        This method returns a list of function schemas that can be used with
+        any function-calling compatible LLM (OpenAI, Gemini, Claude, etc.).
+        Each function includes comprehensive descriptions, parameter types,
+        and return type information.
+        
         Returns:
-            List of function definitions in OpenAI format
+            List[Dict]: A list of function definitions in OpenAI-compatible format.
+                Each definition contains:
+                - name (str): Unique function identifier
+                - description (str): Detailed description of what the function does
+                - parameters (Dict): JSON Schema for function parameters
+                - returns (Dict): Description of the return value
         """
         return [
             {
                 "name": "answer_faq",
-                "description": "Answer customer FAQs using the knowledge base. Returns an answer based on available documentation.",
+                "description": (
+                    "Answer customer frequently asked questions using the knowledge base. "
+                    "This tool searches through company documentation, FAQs, and knowledge articles "
+                    "to provide accurate, contextual answers. Use this as the PRIMARY tool for "
+                    "answering customer questions about products, services, policies, and procedures. "
+                    "Returns a natural language answer with source citations when available."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "question": {
                             "type": "string",
-                            "description": "The customer's question"
+                            "description": (
+                                "The customer's question in natural language. "
+                                "Examples: 'How do I reset my password?', 'What is your refund policy?', "
+                                "'How long does shipping take?'"
+                            )
                         }
                     },
                     "required": ["question"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "ToolResult containing: success (bool), answer (str), "
+                        "sources (list of source documents used), documents_used (int)"
+                    )
                 }
             },
             {
                 "name": "search_knowledge_base",
-                "description": "Search for relevant documents in the knowledge base without generating an answer.",
+                "description": (
+                    "Search the knowledge base for relevant documents without generating a synthesized answer. "
+                    "Use this when you need to find specific information, retrieve raw document content, "
+                    "or when you want to search before formulating a custom response. "
+                    "Returns a list of matching documents with content snippets and relevance scores."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "query": {
                             "type": "string",
-                            "description": "The search query"
+                            "description": (
+                                "The search query to find relevant documents. "
+                                "Can be keywords, phrases, or natural language questions. "
+                                "Examples: 'payment methods', 'account deletion process', 'shipping partners'"
+                            )
                         },
                         "top_k": {
                             "type": "integer",
-                            "description": "Number of results to return",
-                            "default": 5
+                            "description": (
+                                "Number of top matching documents to return. "
+                                "Higher values return more results but may include less relevant documents. "
+                                "Range: 1-20. Default: 5"
+                            ),
+                            "default": 5,
+                            "minimum": 1,
+                            "maximum": 20
                         }
                     },
                     "required": ["query"]
+                },
+                "returns": {
+                    "type": "array",
+                    "description": (
+                        "List of matching documents, each containing: "
+                        "content (str), source (str), score (float 0-1)"
+                    )
                 }
             },
             {
                 "name": "create_support_ticket",
-                "description": "Create a support ticket for issues requiring human assistance.",
+                "description": (
+                    "Create a new support ticket for issues that require human assistance or escalation. "
+                    "Use this tool when: "
+                    "(1) The customer has an urgent or critical issue, "
+                    "(2) The knowledge base couldn't provide a confident answer, "
+                    "(3) The customer explicitly requests to speak with a human agent, "
+                    "(4) The issue requires manual intervention (refunds, account changes, etc.), "
+                    "(5) There's a complex technical problem. "
+                    "Returns the created ticket details including ticket number for tracking."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "title": {
                             "type": "string",
-                            "description": "Brief title describing the issue"
+                            "description": (
+                                "A brief, descriptive title summarizing the issue (max 100 chars). "
+                                "Examples: 'Unable to login after password reset', 'Refund request for order #12345'"
+                            ),
+                            "maxLength": 100
                         },
                         "description": {
                             "type": "string",
-                            "description": "Detailed description of the problem"
+                            "description": (
+                                "Detailed description of the problem including: "
+                                "what happened, steps taken, error messages, and any relevant context. "
+                                "The more detail, the faster the resolution."
+                            )
                         },
                         "priority": {
                             "type": "string",
                             "enum": ["low", "medium", "high", "critical"],
-                            "description": "Priority level",
+                            "description": (
+                                "Priority level based on urgency and impact: "
+                                "low = minor inconvenience, can wait; "
+                                "medium = moderate impact, standard response time (default); "
+                                "high = significant impact, needs prompt attention; "
+                                "critical = service down, urgent business impact, immediate attention required"
+                            ),
                             "default": "medium"
                         },
                         "customer_email": {
                             "type": "string",
-                            "description": "Customer's email address"
+                            "format": "email",
+                            "description": (
+                                "Customer's email address for ticket updates and communication. "
+                                "If provided, the customer will receive ticket confirmation and status updates."
+                            )
                         },
                         "category": {
                             "type": "string",
-                            "description": "Issue category (billing, technical, account, etc.)"
+                            "enum": ["billing", "technical", "account", "product", "shipping", "general", "feedback"],
+                            "description": (
+                                "Issue category for proper routing: "
+                                "billing = payments, invoices, refunds; "
+                                "technical = bugs, errors, performance issues; "
+                                "account = login, profile, settings; "
+                                "product = questions about products/features; "
+                                "shipping = delivery, tracking, returns; "
+                                "general = other inquiries; "
+                                "feedback = suggestions, complaints"
+                            )
+                        },
+                        "tags": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": (
+                                "Optional list of tags for additional categorization. "
+                                "Examples: ['urgent', 'vip-customer', 'repeat-issue']"
+                            )
                         }
                     },
                     "required": ["title", "description"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "ToolResult containing: success (bool), ticket_id (str UUID), "
+                        "ticket_number (str e.g., 'TKT-20231222-0001'), status (str), "
+                        "priority (str), created_at (datetime ISO format)"
+                    )
                 }
             },
             {
                 "name": "get_ticket_status",
-                "description": "Get the status and details of a support ticket.",
+                "description": (
+                    "Retrieve the current status and full details of an existing support ticket. "
+                    "Use this when a customer asks about their ticket status, wants updates, "
+                    "or when you need to check ticket information before taking action. "
+                    "Returns complete ticket details including history and comments."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "ticket_number": {
                             "type": "string",
-                            "description": "The ticket number (e.g., TKT-20231222-0001)"
+                            "pattern": "^TKT-\\d{8}-\\d{4}$",
+                            "description": (
+                                "The unique ticket number in format TKT-YYYYMMDD-XXXX. "
+                                "Example: 'TKT-20231222-0001'. "
+                                "This is provided to customers when their ticket is created."
+                            )
                         }
                     },
                     "required": ["ticket_number"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "ToolResult containing full ticket object: ticket_number, title, "
+                        "description, status, priority, category, customer_email, "
+                        "created_at, updated_at, resolved_at (if resolved), comments (list)"
+                    )
                 }
             },
             {
                 "name": "update_ticket_status",
-                "description": "Update the status of a support ticket.",
+                "description": (
+                    "Update the status of an existing support ticket. "
+                    "Use this to move a ticket through its lifecycle: "
+                    "open -> in_progress -> pending_customer/resolved -> closed. "
+                    "Typically used by agents, but AI can set to 'pending_customer' when waiting for info."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "ticket_id": {
                             "type": "string",
-                            "description": "The ticket's UUID"
+                            "format": "uuid",
+                            "description": (
+                                "The ticket's unique UUID (not the ticket_number). "
+                                "Can be obtained from get_ticket_status response."
+                            )
                         },
                         "status": {
                             "type": "string",
                             "enum": ["open", "in_progress", "pending_customer", "resolved", "closed"],
-                            "description": "New status for the ticket"
+                            "description": (
+                                "New status for the ticket: "
+                                "open = new ticket, awaiting assignment; "
+                                "in_progress = being actively worked on; "
+                                "pending_customer = waiting for customer response/information; "
+                                "resolved = issue has been addressed, awaiting confirmation; "
+                                "closed = ticket fully resolved and closed"
+                            )
                         }
                     },
                     "required": ["ticket_id", "status"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": "ToolResult containing: success (bool), updated ticket object with new status"
                 }
             },
             {
                 "name": "get_customer_history",
-                "description": "Get previous interactions and tickets for a customer.",
+                "description": (
+                    "Retrieve the complete interaction history for a customer including "
+                    "previous queries, responses, and related tickets. "
+                    "Use this to understand customer context, identify repeat issues, "
+                    "provide personalized support, and avoid asking for information already provided. "
+                    "Essential for providing excellent customer experience."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "customer_email": {
                             "type": "string",
-                            "description": "Customer's email address"
+                            "format": "email",
+                            "description": (
+                                "Customer's email address to look up their history. "
+                                "Must be the email associated with their account/previous interactions."
+                            )
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Maximum number of historical interactions to return. Default: 10",
+                            "default": 10,
+                            "minimum": 1,
+                            "maximum": 50
                         }
                     },
                     "required": ["customer_email"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "ToolResult containing: list of previous queries with timestamps, "
+                        "responses provided, confidence scores, and any related ticket references"
+                    )
                 }
             },
             {
                 "name": "handle_customer_query",
-                "description": "Complete customer support workflow: answers question, logs interaction, creates ticket if needed.",
+                "description": (
+                    "Execute a complete end-to-end customer support workflow in one call. "
+                    "This meta-tool: (1) searches the knowledge base, (2) generates an answer, "
+                    "(3) classifies query priority, (4) logs the interaction, and "
+                    "(5) automatically creates a support ticket if confidence is low or priority is high. "
+                    "Use this for streamlined customer query handling when you want automatic escalation."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "question": {
                             "type": "string",
-                            "description": "The customer's question"
+                            "description": (
+                                "The customer's question or issue description in natural language. "
+                                "Be as detailed as possible for better responses."
+                            )
                         },
                         "customer_email": {
                             "type": "string",
-                            "description": "Customer's email address (optional)"
+                            "format": "email",
+                            "description": (
+                                "Customer's email address (optional but recommended). "
+                                "If provided, enables: interaction logging, ticket creation with email, "
+                                "and access to customer history for context."
+                            )
                         }
                     },
                     "required": ["question"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "Comprehensive result containing: answer (str), sources (list), "
+                        "confidence (float 0-1), priority (str), query_logged (bool), "
+                        "ticket_created (bool), ticket_number (str if ticket was created), "
+                        "needs_human (bool indicating if escalation is recommended)"
+                    )
                 }
             },
             {
                 "name": "view_my_tickets",
-                "description": "Allow a customer to view all of their support tickets. Use when a customer wants to see their ticket history.",
+                "description": (
+                    "Retrieve all support tickets associated with a specific customer. "
+                    "Use this when a customer wants to: view their ticket history, "
+                    "check status of multiple tickets, or get an overview of their support interactions. "
+                    "Returns a formatted list of all tickets with their current status."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "customer_email": {
                             "type": "string",
-                            "description": "Customer's email address"
+                            "format": "email",
+                            "description": (
+                                "Customer's email address to retrieve their tickets. "
+                                "Must match the email used when tickets were created."
+                            )
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Maximum number of tickets to return. Default: 10",
+                            "default": 10,
+                            "minimum": 1,
+                            "maximum": 50
                         }
                     },
                     "required": ["customer_email"]
+                },
+                "returns": {
+                    "type": "object",
+                    "description": (
+                        "ToolResult containing: formatted list of tickets with ticket_number, "
+                        "title, status, priority, created_at, and resolved_at (if applicable)"
+                    )
                 }
             }
         ]
@@ -1177,14 +1344,35 @@ class CustomerSupportToolkit:
         """
         Execute a function by name with given arguments.
         
-        Use this for function-calling LLM integrations.
+        This method provides a unified interface for executing any of the 
+        customer support tools by name. It's designed for function-calling 
+        LLM integrations where the LLM returns a function name and arguments.
         
         Args:
-            function_name: Name of the function to execute
-            arguments: Dictionary of function arguments
-            
+            function_name (str): Name of the function to execute. 
+                Valid options: 'answer_faq', 'search_knowledge_base', 
+                'create_support_ticket', 'get_ticket_status', 'update_ticket_status',
+                'get_customer_history', 'handle_customer_query', 'view_my_tickets'
+            arguments (Dict): Dictionary of function arguments as specified 
+                in get_function_definitions(). Keys must match parameter names.
+                
         Returns:
-            ToolResult from the function execution
+            ToolResult: A standardized result object containing:
+                - success (bool): Whether the function executed successfully
+                - data (Any): The function's return data (type depends on function)
+                - message (str): Human-readable result message
+                - error (Optional[str]): Error message if success is False
+                
+        Raises:
+            No exceptions are raised; errors are returned in the ToolResult.
+            
+        Example:
+            >>> result = toolkit.execute_function(
+            ...     "answer_faq", 
+            ...     {"question": "What is your return policy?"}
+            ... )
+            >>> if result.success:
+            ...     print(result.data["answer"])
         """
         function_map = {
             "answer_faq": lambda args: self.rag_tools.answer_faq(args["question"]),
@@ -1199,7 +1387,7 @@ class CustomerSupportToolkit:
                 args["ticket_id"], args["status"]
             ),
             "get_customer_history": lambda args: self.query_tools.get_customer_history(
-                args["customer_email"]
+                args["customer_email"], limit=args.get("limit", 10)
             ),
             "handle_customer_query": lambda args: ToolResult(
                 success=True,
@@ -1210,7 +1398,7 @@ class CustomerSupportToolkit:
                 message="Query handled"
             ),
             "view_my_tickets": lambda args: self.ticket_tools.get_customer_tickets(
-                args["customer_email"]
+                args["customer_email"], limit=args.get("limit", 10)
             )
         }
         
@@ -1219,11 +1407,19 @@ class CustomerSupportToolkit:
                 success=False,
                 data=None,
                 message=f"Unknown function: {function_name}",
-                error=f"Function '{function_name}' not found"
+                error=f"Function '{function_name}' not found. Valid functions: {list(function_map.keys())}"
             )
         
         try:
             return function_map[function_name](arguments)
+        except KeyError as e:
+            logger.error(f"Missing required argument: {e}")
+            return ToolResult(
+                success=False,
+                data=None,
+                message=f"Missing required argument for {function_name}",
+                error=f"Missing argument: {e}"
+            )
         except Exception as e:
             logger.error(f"Function execution failed: {e}")
             return ToolResult(
@@ -1297,13 +1493,3 @@ if __name__ == "__main__":
     print(f"\nAvailable Functions ({len(functions)}):")
     for func in functions:
         print(f"  - {func['name']}: {func['description'][:60]}...")
-    
-    print("\n" + "=" * 50)
-    print("To use with LangChain:")
-    print("  from rag.agent_tools import get_all_tools")
-    print("  tools = get_all_tools()")
-    print("  agent = create_react_agent(llm, tools, prompt)")
-    
-    print("\nTo use with function calling:")
-    print("  toolkit = CustomerSupportToolkit()")
-    print("  result = toolkit.execute_function('answer_faq', {'question': '...'})")
