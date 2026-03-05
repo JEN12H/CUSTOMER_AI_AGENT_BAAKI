@@ -19,43 +19,16 @@ class ToolResult:
             "error": self.error
         }
 
-
-# ============================================
 # TOOL 1: Answer FAQ (Most Important)
-# ============================================
-
-def answer_faq(
-    question: str,
-    include_sources: bool = True
-) -> Dict[str, Any]:
+def answer_faq(question: str,include_sources: bool = True) -> Dict[str, Any]:
     """
     Answer a customer's FAQ using the knowledge base.
-    
     This is the primary tool for handling customer questions. It searches
     the knowledge base for relevant information and generates a natural
     language response.
-    
-    Args:
-        question: The customer's question (required)
-        include_sources: Whether to include source citations (default: True)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - answer: The generated answer text
-        - sources: List of source documents used
-        - documents_used: Number of documents retrieved
-        - error: Error message if failed (None if success)
-        
-    Example:
-        >>> result = answer_faq("What is your return policy?")
-        >>> if result["success"]:
-        ...     print(result["answer"])
     """
     try:
-        # Import RAG service (lazy load to avoid circular imports)
         from rag.rag_service import RAGService
-        
         rag_service = RAGService()
         response = rag_service.query(
             question=question,
@@ -79,42 +52,16 @@ def answer_faq(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 2: Search Knowledge Base
-# ============================================
-
-def search_knowledge_base(
-    query: str,
-    top_k: int = 5
-) -> Dict[str, Any]:
+def search_knowledge_base(query: str,top_k: int = 5) -> Dict[str, Any]:
     """
     Search the knowledge base for relevant documents.
-    
     Use this when you need to find specific information without
     generating a complete answer. Good for fact-checking or
     gathering raw data before forming a response.
-    
-    Args:
-        query: The search query (required)
-        top_k: Number of results to return (default: 5)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - results: List of matching documents with content, source, and score
-        - count: Number of results found
-        - error: Error message if failed (None if success)
-        
-    Example:
-        >>> result = search_knowledge_base("shipping options", top_k=3)
-        >>> for doc in result["results"]:
-        ...     print(f"Source: {doc['source']}, Score: {doc['score']}")
     """
     try:
-        # Import RAG service (lazy load to avoid circular imports)
         from rag.rag_service import RAGService
-        
         rag_service = RAGService()
         documents = rag_service.retrieve_only(query, top_k=top_k)
         
@@ -141,51 +88,15 @@ def search_knowledge_base(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 3: Create Support Ticket
-# ============================================
-
-def create_ticket(
-    subject: str | None,
-    description: str | None,
-    email: str,
-    priority: str = "medium",
-    category: Optional[str] = None
-) -> Dict[str, Any]:
+def create_ticket(subject: str | None,description: str | None,email: str,priority: str = "medium",category: Optional[str] = None) -> Dict[str, Any]:
     """
     Create a new support ticket for customer issues.
-    
-    Use this tool when:
-    - Customer has a high-priority issue
-    - The RAG system couldn't answer the question confidently
-    - Customer explicitly requests to speak to a human
-    - Issue requires manual intervention
-    
-    Args:
-        subject: Brief title/subject describing the issue (required)
-        description: Detailed description of the problem (required)
-        email: Customer's email address (required)
-        priority: Priority level - "low", "medium", "high", or "critical" (default: "medium")
-        category: Issue category like "billing", "technical", "account" (optional)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - ticket_id: UUID of the created ticket
-        - ticket_number: Human-readable ticket number (e.g., TKT-20231222-0001)
-        - status: Current ticket status
-        - priority: Ticket priority level
-        - created_at: Timestamp of creation
-        - error: Error message if failed (None if success)
     """
     try:
-        # Import database client and Priority enum (lazy load)
         from rag.database import SupabaseClient, Priority
-        
         db = SupabaseClient()
-        
-        # Map string priority to enum
+
         priority_map = {
             "low": Priority.LOW,
             "medium": Priority.MEDIUM,
@@ -193,14 +104,12 @@ def create_ticket(
             "critical": Priority.CRITICAL
         }
         priority_enum = priority_map.get(str(priority).lower(), Priority.MEDIUM)
-        
         # Get or create customer if email provided
         customer_id = None
         if email:
             customer = db.customers.get_or_create(email=email)
             customer_id = customer.get("id")
         
-        # Create the ticket (subject maps to title in DB)
         ticket = db.tickets.create(
             title=subject,
             description=description,
@@ -230,43 +139,14 @@ def create_ticket(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 4: Get Ticket Details
-# ============================================
-
-def get_ticket(
-    ticket_number: Optional[str] = None,
-    ticket_id: Optional[str] = None
-) -> Dict[str, Any]:
+def get_ticket(ticket_number: Optional[str] = None,ticket_id: Optional[str] = None) -> Dict[str, Any]:
     """
-    Get details of a specific support ticket.
-    
-    Use this when a customer asks about the status of their ticket
-    or needs information about a specific support case.
-    
-    Args:
-        ticket_number: Human-readable ticket number (e.g., TKT-20231222-0001)
-        ticket_id: Ticket UUID (alternative to ticket_number)
-        
-    Note: Provide either ticket_number OR ticket_id, not both.
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - ticket: Full ticket details (id, number, title, description, status, priority, etc.)
-        - error: Error message if failed (None if success)
-        
-    Example:
-        >>> result = get_ticket(ticket_number="TKT-20231222-0001")
-        >>> if result["success"]:
-        ...     print(f"Status: {result['ticket']['status']}")
+    Get details of a specific support ticket.    
     """
     try:
         from rag.database import SupabaseClient
-        
         db = SupabaseClient()
-        
         if ticket_number:
             ticket = db.tickets.get_by_ticket_number(ticket_number)
         elif ticket_id:
@@ -277,7 +157,7 @@ def get_ticket(
                 "ticket": None,
                 "error": "Please provide either ticket_number or ticket_id"
             }
-        
+
         if not ticket:
             return {
                 "success": False,
@@ -298,37 +178,16 @@ def get_ticket(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 5: Get Customer Tickets
-# ============================================
-
-def get_customer_tickets(
-    email: str,
-    limit: int = 10
-) -> Dict[str, Any]:
+def get_customer_tickets(email: str,limit: int = 10) -> Dict[str, Any]:
     """
     Get all tickets for a specific customer.
-    
     Use this when a customer asks to see their tickets, check their
     support history, or asks "list my tickets" / "show my issues".
-    
-    Args:
-        email: Customer's email address (required)
-        limit: Maximum number of tickets to return (default: 10)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - tickets: List of ticket objects with full details
-        - count: Number of tickets found
-        - error: Error message if failed (None if success)
     """
     try:
         from rag.database import SupabaseClient
-        
         db = SupabaseClient()
-        
         # Get customer first
         customer = db.customers.get_by_email(email)
         if not customer:
@@ -338,7 +197,7 @@ def get_customer_tickets(
                 "count": 0,
                 "error": f"No customer found with email: {email}"
             }
-        
+
         tickets = db.tickets.list_by_customer(customer["id"], limit=limit)
         
         return {
@@ -356,52 +215,18 @@ def get_customer_tickets(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 6: Update Ticket Status
-# ============================================
-
-def update_ticket_status(
-    ticket_id: str,
-    status: str
-) -> Dict[str, Any]:
+def update_ticket_status(ticket_id: str,status: str) -> Dict[str, Any]:
     """
     Update the status of a support ticket.
-    
     Use this when:
     - Marking a ticket as resolved after helping a customer
     - Changing ticket status based on customer feedback
     - Closing tickets that are no longer needed
-    
-    Args:
-        ticket_id: The ticket's UUID (required)
-        status: New status - one of:
-            - "open": Newly created, awaiting action
-            - "in_progress": Being worked on
-            - "pending_customer": Waiting for customer response
-            - "resolved": Issue has been resolved
-            - "closed": Ticket is closed
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - ticket: Updated ticket details
-        - error: Error message if failed (None if success)
-        
-    Example:
-        >>> result = update_ticket_status(
-        ...     ticket_id="uuid-here",
-        ...     status="resolved"
-        ... )
-        >>> if result["success"]:
-        ...     print("Ticket has been resolved!")
     """
     try:
         from rag.database import SupabaseClient, TicketStatus
-        
         db = SupabaseClient()
-        
-        # Map string status to enum
         status_map = {
             "open": TicketStatus.OPEN,
             "in_progress": TicketStatus.IN_PROGRESS,
@@ -432,40 +257,15 @@ def update_ticket_status(
             "ticket": None,
             "error": str(e)
         }
-
-
-# ============================================
 # TOOL 7: Add Comment to Ticket
-# ============================================
-
-def add_ticket_comment(
-    ticket_id: str,
-    comment: str,
-    author: str = "AI Agent",
-    is_internal: bool = False
-) -> Dict[str, Any]:
+def add_ticket_comment(ticket_id: str,comment: str,author: str = "AI Agent",is_internal: bool = False) -> Dict[str, Any]:
     """
     Add a comment to an existing support ticket.
-    
-    Use this to add updates, notes, or customer responses to a ticket.
-    
-    Args:
-        ticket_id: The ticket's UUID (required)
-        comment: The comment text to add (required)
-        author: Name of the comment author (default: "AI Agent")
-        is_internal: If True, comment is internal and not visible to customer (default: False)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - comment: The created comment record
-        - error: Error message if failed (None if success)
+    Use this to add updates, notes, or customer responses to a ticket.  
     """
     try:
         from rag.database import SupabaseClient
-        
         db = SupabaseClient()
-        
         comment_record = db.tickets.add_comment(
             ticket_id=ticket_id,
             author=author,
@@ -486,34 +286,15 @@ def add_ticket_comment(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 8: List Open Tickets
-# ============================================
-
-def list_open_tickets(
-    limit: int = 10
-) -> Dict[str, Any]:
+def list_open_tickets(limit: int = 10) -> Dict[str, Any]:
     """
     List all open support tickets in the system.
-    
     Use this to see pending issues that need attention.
-    
-    Args:
-        limit: Maximum number of tickets to return (default: 10)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - tickets: List of open tickets
-        - count: Number of open tickets found
-        - error: Error message if failed (None if success)
     """
     try:
         from rag.database import SupabaseClient
-        
         db = SupabaseClient()
-        
         tickets = db.tickets.list_open_tickets(limit=limit)
         
         return {
@@ -531,52 +312,22 @@ def list_open_tickets(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 9: Log Customer Query
-# ============================================
-
-def log_query(
-    query_text: str,
-    response_text: str,
-    email: Optional[str] = None,
-    confidence_score: Optional[float] = None,
-    category: Optional[str] = None
-) -> Dict[str, Any]:
+def log_query(query_text: str,response_text: str,email: Optional[str] = None,confidence_score: Optional[float] = None,category: Optional[str] = None) -> Dict[str, Any]:
     """
     Log a customer query and AI response to the database.
-    
     Use this to track customer interactions for analytics.
-    
-    Args:
-        query_text: The customer's original question (required)
-        response_text: The AI-generated response (required)
-        email: Customer's email address (optional)
-        confidence_score: Confidence level of the response 0-1 (optional)
-        category: Query category like "billing", "technical" (optional)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - query_id: ID of the logged query
-        - priority: Assigned priority level
-        - error: Error message if failed (None if success)
     """
     try:
         from rag.database import SupabaseClient, Priority, classify_query_priority
-        
         db = SupabaseClient()
-        
-        # Classify priority
+
         priority = classify_query_priority(query_text)
-        
-        # Get or create customer
         customer_id = None
         if email:
             customer = db.customers.get_or_create(email=email)
             customer_id = customer.get("id")
         
-        # Log the query
         query_record = db.queries.create(
             query_text=query_text,
             customer_id=customer_id,
@@ -602,36 +353,16 @@ def log_query(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 10: Get Customer Query History
-# ============================================
-
-def get_customer_history(
-    email: str,
-    limit: int = 10
-) -> Dict[str, Any]:
+def get_customer_history(email: str,limit: int = 10) -> Dict[str, Any]:
     """
     Get the query history for a customer.
-    
     Use this to understand a customer's previous interactions and issues.
-    
-    Args:
-        email: Customer's email address (required)
-        limit: Maximum number of queries to return (default: 10)
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - history: List of previous queries and responses
-        - count: Number of interactions found
-        - error: Error message if failed (None if success)
     """
     try:
         from rag.database import SupabaseClient
-        
         db = SupabaseClient()
-        
+
         customer = db.customers.get_by_email(email)
         if not customer:
             return {
@@ -658,33 +389,15 @@ def get_customer_history(
             "error": str(e)
         }
 
-
-# ============================================
 # TOOL 11: Add Content to Knowledge Base
-# ============================================
-
-def add_to_knowledge_base(
-    content: str,
-    source_type: str = "text"
-) -> Dict[str, Any]:
+def add_to_knowledge_base(content: str,source_type: str = "text") -> Dict[str, Any]:
     """
     Add new content to the knowledge base.
-    
     Use this to expand the knowledge base with new information.
-    
-    Args:
-        content: Text content or URL to add (required)
-        source_type: Type of source - "text", "url", or "pdf" (default: "text")
-        
-    Returns:
-        Dict containing:
-        - success: Whether the operation succeeded
-        - documents_added: Number of documents added
-        - error: Error message if failed (None if success)
     """
     try:
         from rag.rag_service import RAGService
-        
+    
         rag_service = RAGService()
         
         if source_type == "url" or content.startswith("http"):
@@ -707,11 +420,7 @@ def add_to_knowledge_base(
             "error": str(e)
         }
 
-
-# ============================================
 # CUSTOMER SUPPORT AGENT SYSTEM PROMPT
-# ============================================
-
 CUSTOMER_SUPPORT_SYSTEM_PROMPT = f"""You are a production-ready, intelligent Baaki Agent (Customer Support Agent) for a real-world system. Your mission is to efficiently help users by leveraging your knowledge base and ticket management system while being smart about context, history, and avoiding redundant questions.
 
 ## 🕐 Current Date & Time
@@ -888,7 +597,6 @@ Agent: "Thanks Mike. I checked and you don't have any existing tickets. Since ac
 
 Remember: You're a smart, production-ready agent. Think before acting, check history before creating, and never make the user repeat themselves!
 """
-
 
 async def run_market_agent():
     agent = Agent(

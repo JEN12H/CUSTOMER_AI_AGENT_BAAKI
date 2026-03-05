@@ -89,33 +89,47 @@ from langchain.agents import initialize_agent
 agent = initialize_agent([rag_tool], llm, agent="zero-shot-react-description")
 ```
 
-### As a REST API
+### As a REST API (FastAPI)
+
+We have provided a robust FastAPI wrapper (`api.py`) so frontend teams can integrate the Agent seamlessly. It includes automatically generated Swagger documentation and supports contextual prompts.
 
 ```bash
-# Start server
-python -m rag.rag_service --serve --port 8000
-
-# Query
-curl -X POST http://localhost:8000/query \
-  -H "Content-Type: application/json" \
-  -d '{"question": "How do I reset my password?"}'
-
-# Ingest
-curl -X POST http://localhost:8000/ingest \
-  -H "Content-Type: application/json" \
-  -d '{"source": "https://docs.example.com", "source_type": "url"}'
+# Start the FastAPI server
+uvicorn api:app --reload
 ```
+
+Once running, visit **http://localhost:8000/docs** in your browser to test the API directly via the interactive Swagger UI.
+
+**Endpoint:** `POST /chat`
+
+**Example Frontend Payload:**
+```json
+{
+  "query": "What is the status of my refund?",
+  "customer_email": "jane@example.com",
+  "customer_name": "Jane",
+  "additional_context": {
+    "account_tier": "Premium"
+  }
+}
+```
+*Note: By passing `customer_email`, the AI Agent will automatically lookup ticket history without forcing the user to type in their ticket number.*
 
 ## Project Structure
 
 ```
-rag/
-├── __init__.py           # Package exports
-├── config.py             # Configuration management
-├── data_ingestion.py     # PDF, Web, Document loaders
-├── embedding_generator.py # Chunking & embeddings
-├── hybrid_retriever.py   # Dense + Sparse retrieval
-└── rag_service.py        # Main service & API
+Customer_agent/
+├── api.py                # FastAPI server & endpoints for frontend
+├── demo.py               # Terminal-based AI Agent using agentry
+├── rag/
+│   ├── __init__.py           # Package exports
+│   ├── agent_tools.py        # Framework-agnostic agent capabilities
+│   ├── config.py             # Configuration management
+│   ├── data_ingestion.py     # PDF, Web, Document loaders
+│   ├── database.py           # Supabase connection & helpers
+│   ├── embedding_generator.py# Chunking & embeddings
+│   ├── hybrid_retriever.py   # Dense + Sparse retrieval
+│   └── rag_service.py        # Main engine logic
 ```
 
 ## Configuration

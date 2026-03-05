@@ -5,7 +5,6 @@ from enum import Enum
 
 @dataclass
 class ToolResult:
-    """Standardized result from any tool execution."""
     success: bool
     data: Any
     message: str
@@ -18,32 +17,15 @@ class ToolResult:
             "message": self.message,
             "error": self.error
         }
-    
     def __str__(self) -> str:
         if self.success:
             return f"{self.message}\n\nData: {self.data}"
         return f"Error: {self.error}"
 
-
-# ============================================
 # RAG Tools - FAQ and Knowledge Base
-# ============================================
-
 class RAGTools:
-    """
-    Tools for RAG-based FAQ answering and knowledge base operations.
-    
-    This class wraps the RAGService functionality into callable tools.
-    """
-    
+
     def __init__(self, rag_service=None):
-        """
-        Initialize RAG tools.
-        
-        Args:
-            rag_service: Optional pre-configured RAGService instance.
-                        If not provided, creates a new one.
-        """
         self._rag_service = rag_service
         self._initialized = False
     
@@ -55,25 +37,8 @@ class RAGTools:
             self._rag_service = RAGService()
             self._initialized = True
         return self._rag_service
-    
-    def answer_faq(
-        self,
-        question: str,
-        include_sources: bool = True
-    ) -> ToolResult:
-        """
-        Answer a customer's FAQ using the knowledge base.
-        
-        This tool searches the knowledge base for relevant information
-        and generates a natural language response.
-        
-        Args:
-            question: The customer's question
-            include_sources: Whether to include source citations
-            
-        Returns:
-            ToolResult with the answer and sources
-        """
+# Answer a customer's FAQ using the knowledge base.
+    def answer_faq(self,question: str,include_sources: bool = True) -> ToolResult:
         try:
             response = self.rag_service.query(
                 question=question,
@@ -100,28 +65,11 @@ class RAGTools:
                 message="Failed to answer the question",
                 error=str(e)
             )
-    
-    def search_knowledge_base(
-        self,
-        query: str,
-        top_k: int = 5
-    ) -> ToolResult:
-        """
-        Search the knowledge base for relevant documents.
-        
-        Use this when you need to find specific information without
-        generating a complete answer.
-        
-        Args:
-            query: The search query
-            top_k: Number of results to return
-            
-        Returns:
-            ToolResult with matching documents
-        """
+# Search the knowledge base for relevant documents.
+    def search_knowledge_base(self,query: str,top_k: int = 5) -> ToolResult:
         try:
             documents = self.rag_service.retrieve_only(query, top_k=top_k)
-            
+        
             results = []
             for doc in documents:
                 results.append({
@@ -144,24 +92,8 @@ class RAGTools:
                 message="Search failed",
                 error=str(e)
             )
-    
-    def add_to_knowledge_base(
-        self,
-        content: str,
-        source_type: str = "text",
-        metadata: Optional[Dict] = None
-    ) -> ToolResult:
-        """
-        Add new content to the knowledge base.
-        
-        Args:
-            content: Text content or URL to add
-            source_type: Type of source ("text", "url", "pdf")
-            metadata: Optional metadata for the content
-            
-        Returns:
-            ToolResult with ingestion status
-        """
+# Add new content to the knowledge base.    
+    def add_to_knowledge_base(self,content: str,source_type: str = "text",metadata: Optional[Dict] = None) -> ToolResult:
         try:
             if source_type == "url" or content.startswith("http"):
                 result = self.rag_service.ingest_url(content)
@@ -187,12 +119,6 @@ class RAGTools:
             )
     
     def get_rag_stats(self) -> ToolResult:
-        """
-        Get statistics about the RAG system.
-        
-        Returns:
-            ToolResult with system statistics
-        """
         try:
             stats = self.rag_service.get_stats()
             return ToolResult(
@@ -208,69 +134,25 @@ class RAGTools:
                 error=str(e)
             )
 
-
-# ============================================
 # Ticket Management Tools
-# ============================================
-
 class TicketTools:
     """
-    Tools for support ticket management.
-    
-    This class provides tools for creating, updating, and querying
-    support tickets in the Supabase database.
+    Tools for support ticket management and retrieval in supabase.
     """
-    
     def __init__(self, db_client=None):
-        """
-        Initialize ticket tools.
-        
-        Args:
-            db_client: Optional pre-configured SupabaseClient instance.
-        """
         self._db = db_client
     
     @property
     def db(self):
-        """Lazy load database client."""
         if self._db is None:
             from .database import get_db
             self._db = get_db()
         return self._db
     
-    def create_ticket(
-        self,
-        title: str,
-        description: str,
-        priority: str = "medium",
-        customer_email: Optional[str] = None,
-        category: Optional[str] = None,
-        tags: Optional[List[str]] = None
-    ) -> ToolResult:
-        """
-        Create a new support ticket.
-        
-        Use this tool when:
-        - Customer has a high-priority issue
-        - The RAG system couldn't answer the question confidently
-        - Customer explicitly requests to speak to a human
-        - Issue requires manual intervention
-        
-        Args:
-            title: Brief title describing the issue
-            description: Detailed description of the problem
-            priority: Priority level (low, medium, high, critical)
-            customer_email: Customer's email address
-            category: Issue category (billing, technical, account, etc.)
-            tags: Optional list of tags
-            
-        Returns:
-            ToolResult with created ticket details
-        """
+    def create_ticket(self,title: str,description: str,priority: str = "medium",customer_email: Optional[str] = None,category: Optional[str] = None,tags: Optional[List[str]] = None) -> ToolResult:
+
         try:
             from .database import Priority
-            
-            # Map string priority to enum
             priority_map = {
                 "low": Priority.LOW,
                 "medium": Priority.MEDIUM,
@@ -278,7 +160,6 @@ class TicketTools:
                 "critical": Priority.CRITICAL
             }
             priority_enum = priority_map.get(priority.lower(), Priority.MEDIUM)
-            
             # Get or create customer if email provided
             customer_id = None
             if customer_email:
@@ -316,21 +197,8 @@ class TicketTools:
                 error=str(e)
             )
     
-    def get_ticket(
-        self,
-        ticket_number: Optional[str] = None,
-        ticket_id: Optional[str] = None
-    ) -> ToolResult:
-        """
-        Get details of a support ticket.
-        
-        Args:
-            ticket_number: Ticket number (e.g., TKT-20231222-0001)
-            ticket_id: Ticket UUID
-            
-        Returns:
-            ToolResult with ticket details
-        """
+    def get_ticket(self,ticket_number: Optional[str] = None,ticket_id: Optional[str] = None) -> ToolResult:
+
         try:
             if ticket_number:
                 ticket = self.db.tickets.get_by_ticket_number(ticket_number)
@@ -367,24 +235,9 @@ class TicketTools:
                 error=str(e)
             )
     
-    def update_ticket_status(
-        self,
-        ticket_id: str,
-        status: str
-    ) -> ToolResult:
-        """
-        Update the status of a ticket.
-        
-        Args:
-            ticket_id: The ticket's UUID
-            status: New status (open, in_progress, pending_customer, resolved, closed)
-            
-        Returns:
-            ToolResult with updated ticket
-        """
+    def update_ticket_status(self,ticket_id: str,status: str) -> ToolResult:
         try:
             from .database import TicketStatus
-            
             status_map = {
                 "open": TicketStatus.OPEN,
                 "in_progress": TicketStatus.IN_PROGRESS,
@@ -392,7 +245,6 @@ class TicketTools:
                 "resolved": TicketStatus.RESOLVED,
                 "closed": TicketStatus.CLOSED
             }
-            
             status_enum = status_map.get(status.lower())
             if not status_enum:
                 return ToolResult(
@@ -401,9 +253,7 @@ class TicketTools:
                     message=f"Invalid status. Valid options: {list(status_map.keys())}",
                     error="Invalid status"
                 )
-            
             ticket = self.db.tickets.update_status(ticket_id, status_enum)
-            
             return ToolResult(
                 success=True,
                 data=ticket,
@@ -419,25 +269,7 @@ class TicketTools:
                 error=str(e)
             )
     
-    def add_ticket_comment(
-        self,
-        ticket_id: str,
-        comment: str,
-        author: str = "AI Agent",
-        is_internal: bool = False
-    ) -> ToolResult:
-        """
-        Add a comment to a ticket.
-        
-        Args:
-            ticket_id: The ticket's UUID
-            comment: Comment text
-            author: Comment author name
-            is_internal: If True, comment is internal (not visible to customer)
-            
-        Returns:
-            ToolResult with comment details
-        """
+    def add_ticket_comment(self,ticket_id: str,comment: str,author: str = "AI Agent",is_internal: bool = False) -> ToolResult:
         try:
             comment_record = self.db.tickets.add_comment(
                 ticket_id=ticket_id,
@@ -445,7 +277,7 @@ class TicketTools:
                 comment_text=comment,
                 is_internal=is_internal
             )
-            
+        
             return ToolResult(
                 success=True,
                 data=comment_record,
@@ -461,19 +293,7 @@ class TicketTools:
                 error=str(e)
             )
     
-    def list_open_tickets(
-        self,
-        limit: int = 10
-    ) -> ToolResult:
-        """
-        List all open support tickets.
-        
-        Args:
-            limit: Maximum number of tickets to return
-            
-        Returns:
-            ToolResult with list of open tickets
-        """
+    def list_open_tickets(self,limit: int = 10) -> ToolResult:
         try:
             tickets = self.db.tickets.list_open_tickets(limit=limit)
             
@@ -492,23 +312,8 @@ class TicketTools:
                 error=str(e)
             )
     
-    def get_customer_tickets(
-        self,
-        customer_email: str,
-        limit: int = 10
-    ) -> ToolResult:
-        """
-        Get all tickets for a specific customer.
-        
-        Args:
-            customer_email: Customer's email address
-            limit: Maximum number of tickets to return
-            
-        Returns:
-            ToolResult with customer's tickets
-        """
+    def get_customer_tickets(self,customer_email: str,limit: int = 10) -> ToolResult:
         try:
-            # Get customer
             customer = self.db.customers.get_by_email(customer_email)
             if not customer:
                 return ToolResult(
@@ -525,7 +330,7 @@ class TicketTools:
                 data=tickets,
                 message=f"Found {len(tickets)} ticket(s) for customer"
             )
-            
+    
         except Exception as e:
             logger.error(f"Get customer tickets failed: {e}")
             return ToolResult(
@@ -535,66 +340,29 @@ class TicketTools:
                 error=str(e)
             )
 
-
-# ============================================
 # Query Tracking Tools
-# ============================================
-
 class QueryTrackingTools:
-    """
-    Tools for tracking customer queries and interactions.
-    """
-    
     def __init__(self, db_client=None):
         self._db = db_client
     
     @property
     def db(self):
-        """Lazy load database client."""
         if self._db is None:
             from .database import get_db
             self._db = get_db()
         return self._db
     
-    def log_query(
-        self,
-        query_text: str,
-        response_text: str,
-        customer_email: Optional[str] = None,
-        confidence_score: Optional[float] = None,
-        sources: Optional[List[Dict]] = None,
-        category: Optional[str] = None
-    ) -> ToolResult:
-        """
-        Log a customer query and response to the database.
-        
-        This tool should be called after answering a customer question
-        to track the interaction.
-        
-        Args:
-            query_text: The customer's original question
-            response_text: The AI-generated response
-            customer_email: Customer's email (if known)
-            confidence_score: Confidence level of the response (0-1)
-            sources: Sources used for the response
-            category: Query category
-            
-        Returns:
-            ToolResult with logged query details
-        """
+    def log_query(self,query_text: str,response_text: str,customer_email: Optional[str] = None,confidence_score: Optional[float] = None,sources: Optional[List[Dict]] = None,category: Optional[str] = None) -> ToolResult:
         try:
             from .database import Priority, classify_query_priority
-            
-            # Classify priority
+        
             priority = classify_query_priority(query_text)
-            
-            # Get or create customer
+        
             customer_id = None
             if customer_email:
                 customer = self.db.customers.get_or_create(email=customer_email)
                 customer_id = customer.get("id")
             
-            # Log the query
             query_record = self.db.queries.create(
                 query_text=query_text,
                 customer_id=customer_id,
@@ -603,9 +371,8 @@ class QueryTrackingTools:
                 sources=sources,
                 priority=priority,
                 category=category,
-                resolved=True  # Assume resolved if we responded
+                resolved=True 
             )
-            
             return ToolResult(
                 success=True,
                 data={
@@ -625,23 +392,8 @@ class QueryTrackingTools:
                 error=str(e)
             )
     
-    def get_customer_history(
-        self,
-        customer_email: str,
-        limit: int = 10
-    ) -> ToolResult:
-        """
-        Get the query history for a customer.
-        
-        Use this to understand a customer's previous interactions.
-        
-        Args:
-            customer_email: Customer's email address
-            limit: Maximum number of queries to return
-            
-        Returns:
-            ToolResult with customer's query history
-        """
+    def get_customer_history(self,customer_email: str,limit: int = 10) -> ToolResult:
+
         try:
             customer = self.db.customers.get_by_email(customer_email)
             if not customer:
@@ -669,16 +421,8 @@ class QueryTrackingTools:
                 error=str(e)
             )
     
-    def get_unresolved_queries(
-        self,
-        limit: int = 20
-    ) -> ToolResult:
-        """
-        Get high-priority unresolved queries.
-        
-        Returns:
-            ToolResult with unresolved queries
-        """
+    def get_unresolved_queries(self,limit: int = 20) -> ToolResult:
+
         try:
             queries = self.db.queries.list_unresolved_high_priority(limit=limit)
             
@@ -698,41 +442,9 @@ class QueryTrackingTools:
             )
 
 class CustomerSupportToolkit:
-    """
-    Complete toolkit for customer support automation.
-    
-    This class provides a unified interface to all customer support tools,
-    making it easy to integrate with any AI agent framework.
-    
-    Usage:
-        toolkit = CustomerSupportToolkit()
-        
-        # Answer a question
-        result = toolkit.answer_customer_question(
-            question="How do I reset my password?",
-            customer_email="user@example.com"
-        )
-        
-        # Create ticket if needed
-        if result.needs_ticket:
-            toolkit.create_support_ticket(...)
-    """
-    
-    def __init__(
-        self,
-        rag_service=None,
-        db_client=None,
-        auto_ticket_threshold: float = 0.5,
-        auto_log_queries: bool = True
-    ):
+    def __init__(self,rag_service=None,db_client=None,auto_ticket_threshold: float = 0.5,auto_log_queries: bool = True):
         """
         Initialize the customer support toolkit.
-        
-        Args:
-            rag_service: Optional RAGService instance
-            db_client: Optional SupabaseClient instance
-            auto_ticket_threshold: Confidence threshold for auto-creating tickets
-            auto_log_queries: Whether to automatically log queries
         """
         self.rag_tools = RAGTools(rag_service)
         self.ticket_tools = TicketTools(db_client)
@@ -741,30 +453,7 @@ class CustomerSupportToolkit:
         self.auto_ticket_threshold = auto_ticket_threshold
         self.auto_log_queries = auto_log_queries
     
-    def answer_customer_question(
-        self,
-        query: str,
-        customer_email: Optional[str] = None,
-        auto_create_ticket: bool = True
-    ) -> Dict[str, Any]:
-        """
-        Complete workflow for answering a customer question.
-        
-        This method:
-        1. Searches the knowledge base
-        2. Generates an answer
-        3. Classifies priority
-        4. Logs the interaction
-        5. Creates a ticket if needed
-        
-        Args:
-            query: The customer's question/query
-            customer_email: Customer's email (for tracking)
-            auto_create_ticket: Whether to auto-create tickets for urgent issues
-            
-        Returns:
-            Dict with answer, priority, ticket info, and more
-        """
+    def answer_customer_question(self,query: str,customer_email: Optional[str] = None,auto_create_ticket: bool = True) -> Dict[str, Any]:
         from .database import classify_query_priority, should_create_ticket
         
         result = {
@@ -777,10 +466,8 @@ class CustomerSupportToolkit:
             "needs_human": False,
             "confidence": None
         }
-        
         # 1. Answer the question using RAG
         rag_result = self.rag_tools.answer_faq(query)
-        
         if rag_result.success:
             result["answer"] = rag_result.data["answer"]
             result["sources"] = rag_result.data.get("sources", [])
@@ -808,11 +495,7 @@ class CustomerSupportToolkit:
             result["query_logged"] = log_result.success
         
         # 4. Create ticket if needed
-        if auto_create_ticket and should_create_ticket(
-            priority.value,
-            result["confidence"],
-            self.auto_ticket_threshold
-        ):
+        if auto_create_ticket and should_create_ticket(priority.value,result["confidence"],self.auto_ticket_threshold):
             ticket_result = self.ticket_tools.create_ticket(
                 title=f"[AUTO] {query[:50]}...",
                 description=f"Customer Query:\n{query}\n\nAI Response:\n{result['answer']}",
@@ -829,12 +512,6 @@ class CustomerSupportToolkit:
         return result
     
     def get_langchain_tools(self) -> List:
-        """
-        Get all tools formatted for LangChain.
-        
-        Returns:
-            List of LangChain Tool objects
-        """
         try:
             from langchain.tools import Tool, StructuredTool
             from pydantic import BaseModel, Field
@@ -842,7 +519,6 @@ class CustomerSupportToolkit:
             raise ImportError("Install langchain: pip install langchain")
         
         tools = []
-        
         # 1. FAQ/Knowledge Base Tool
         tools.append(Tool(
             name="answer_faq",
@@ -863,7 +539,7 @@ class CustomerSupportToolkit:
             ),
             func=lambda q: str(self.rag_tools.search_knowledge_base(q).data)
         ))
-        
+
         # 3. Create Ticket Tool
         class CreateTicketInput(BaseModel):
             title: str = Field(description="Brief title describing the issue")
@@ -947,7 +623,6 @@ class CustomerSupportToolkit:
             ),
             func=view_my_tickets_func
         ))
-        
         # 6. Complete Customer Support Tool
         class CustomerQuestionInput(BaseModel):
             question: str = Field(description="The customer's question")
@@ -1341,39 +1016,7 @@ class CustomerSupportToolkit:
         ]
     
     def execute_function(self, function_name: str, arguments: Dict) -> ToolResult:
-        """
-        Execute a function by name with given arguments.
-        
-        This method provides a unified interface for executing any of the 
-        customer support tools by name. It's designed for function-calling 
-        LLM integrations where the LLM returns a function name and arguments.
-        
-        Args:
-            function_name (str): Name of the function to execute. 
-                Valid options: 'answer_faq', 'search_knowledge_base', 
-                'create_support_ticket', 'get_ticket_status', 'update_ticket_status',
-                'get_customer_history', 'handle_customer_query', 'view_my_tickets'
-            arguments (Dict): Dictionary of function arguments as specified 
-                in get_function_definitions(). Keys must match parameter names.
-                
-        Returns:
-            ToolResult: A standardized result object containing:
-                - success (bool): Whether the function executed successfully
-                - data (Any): The function's return data (type depends on function)
-                - message (str): Human-readable result message
-                - error (Optional[str]): Error message if success is False
-                
-        Raises:
-            No exceptions are raised; errors are returned in the ToolResult.
-            
-        Example:
-            >>> result = toolkit.execute_function(
-            ...     "answer_faq", 
-            ...     {"question": "What is your return policy?"}
-            ... )
-            >>> if result.success:
-            ...     print(result.data["answer"])
-        """
+
         function_map = {
             "answer_faq": lambda args: self.rag_tools.answer_faq(args["question"]),
             "search_knowledge_base": lambda args: self.rag_tools.search_knowledge_base(
@@ -1429,44 +1072,18 @@ class CustomerSupportToolkit:
                 error=str(e)
             )
 
-
-# ============================================
 # Convenience Functions
-# ============================================
-
-def get_all_tools(
-    rag_service=None,
-    db_client=None
-) -> List:
+def get_all_tools(rag_service=None,db_client=None) -> List:
     """
     Get all customer support tools for LangChain.
-    
     This is the easiest way to get started.
-    
-    Usage:
-        from rag.agent_tools import get_all_tools
-        
-        tools = get_all_tools()
-        agent = create_react_agent(llm, tools, prompt)
-    
-    Returns:
-        List of LangChain Tool objects
     """
     toolkit = CustomerSupportToolkit(rag_service, db_client)
     return toolkit.get_langchain_tools()
 
-
-def get_toolkit(
-    rag_service=None,
-    db_client=None,
-    auto_ticket_threshold: float = 0.5,
-    auto_log_queries: bool = True
-) -> CustomerSupportToolkit:
+def get_toolkit(rag_service=None,db_client=None,auto_ticket_threshold: float = 0.5,auto_log_queries: bool = True) -> CustomerSupportToolkit:
     """
     Get a configured CustomerSupportToolkit instance.
-    
-    Returns:
-        CustomerSupportToolkit instance
     """
     return CustomerSupportToolkit(
         rag_service=rag_service,
@@ -1474,22 +1091,3 @@ def get_toolkit(
         auto_ticket_threshold=auto_ticket_threshold,
         auto_log_queries=auto_log_queries
     )
-
-
-# ============================================
-# Example Usage
-# ============================================
-
-if __name__ == "__main__":
-    # Example: Get tools for LangChain
-    print("Customer Support Agent Tools")
-    print("=" * 50)
-    
-    # Create toolkit
-    toolkit = CustomerSupportToolkit()
-    
-    # Get function definitions
-    functions = toolkit.get_function_definitions()
-    print(f"\nAvailable Functions ({len(functions)}):")
-    for func in functions:
-        print(f"  - {func['name']}: {func['description'][:60]}...")

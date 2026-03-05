@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "agentry-community>=0.1.1",
+    "agentry-community>=1.0.4",
     "google-genai>=1.56.0",
     "langchain>=1.2.0",
     "langchain-chroma>=1.1.0",

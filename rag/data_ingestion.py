@@ -14,54 +14,33 @@ from .config import RAGConfig, get_config
 # Configure logging
 logger = logging.getLogger(__name__)
 
-
-# ============== Data Models ==============
-
 @dataclass
 class IngestionResult:
     """Result of a data ingestion operation."""
     success: bool
+    # DEFAULT_FACTORY is an argument WHICH ENSURES THAT THE LIST IS CREATED ANEW FOR EACH INSTANCE OF THE CLASS
     documents: List[Document] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
     stats: Dict = field(default_factory=dict)
 
-
-# ============== PDF Loader ==============
-
+#PDF Loader
 class PDFLoader:
-    """
-    Load and extract text from PDF files using LangChain's PyMuPDFLoader.
-    
-    Features:
-    - High-quality text extraction with layout preservation
-    - Page-level metadata
-    - Optional page-by-page splitting
-    """
-    
+    "LOADING AND EXTRACTING TEXT FROM PDF FILES"
     def __init__(self, config: Optional[RAGConfig] = None):
         self.config = config or get_config()
     
     def load(self, source: str, by_page: bool = True) -> List[Document]:
-        """
-        Load text from a PDF file.
-        
-        Args:
-            source: Path to PDF file
-            by_page: If True, returns one document per page
-            
-        Returns:
-            List of LangChain Document objects
-        """
         try:
             from langchain_community.document_loaders import PyMuPDFLoader
         except ImportError:
             raise ImportError("Install pymupdf: pip install pymupdf")
         
+        # CHECKING PATH
         path = Path(source)
         if not path.exists():
             raise FileNotFoundError(f"PDF file not found: {source}")
         
-        # Check file size
+        #CHECKING SIZE OF FILE 
         file_size_mb = path.stat().st_size / (1024 * 1024)
         if file_size_mb > self.config.max_file_size_mb:
             raise ValueError(f"File size ({file_size_mb:.1f}MB) exceeds limit")
@@ -84,12 +63,10 @@ class PDFLoader:
         return documents
     
     def can_load(self, source: str) -> bool:
-        """Check if source is a PDF file."""
         path = Path(source)
         return path.suffix.lower() == ".pdf" and path.exists()
     
     def _generate_doc_id(self, source: str, page: int) -> str:
-        """Generate unique document ID."""
         content_hash = hashlib.md5(f"{source}:{page}".encode()).hexdigest()[:12]
         return f"pdf_{content_hash}"
 
@@ -97,28 +74,11 @@ class PDFLoader:
 # ============== Web Loader ==============
 
 class WebLoader:
-    """
-    Load and extract content from web URLs using LangChain's WebBaseLoader.
-    
-    Features:
-    - Automatic HTML parsing
-    - Metadata extraction
-    - Rate limiting support
-    """
-    
+    "LOADING DATA FROM WEB"
     def __init__(self, config: Optional[RAGConfig] = None):
         self.config = config or get_config()
     
     def load(self, source: str) -> List[Document]:
-        """
-        Load content from a web URL.
-        
-        Args:
-            source: URL to scrape
-            
-        Returns:
-            List containing LangChain Document objects
-        """
         try:
             from langchain_community.document_loaders import WebBaseLoader
         except ImportError:
@@ -133,8 +93,7 @@ class WebLoader:
             requests_kwargs={"timeout": self.config.web_request_timeout}
         )
         documents = loader.load()
-        
-        # Enrich metadata
+
         parsed_url = urlparse(source)
         for doc in documents:
             doc.metadata.update({
@@ -149,7 +108,6 @@ class WebLoader:
         return documents
     
     def load_multiple(self, urls: List[str]) -> List[Document]:
-        """Load content from multiple URLs."""
         try:
             from langchain_community.document_loaders import WebBaseLoader
         except ImportError:
@@ -172,7 +130,7 @@ class WebLoader:
             parsed_url = urlparse(url)
             doc.metadata.update({
                 "source_type": "web",
-                "domain": parsed_url.netloc,
+                "domain": parsed_url.netloc, # EG-"www.BAAKI.com"
                 "ingested_at": datetime.now().isoformat(),
                 "doc_id": self._generate_doc_id(url)
             })
@@ -181,7 +139,7 @@ class WebLoader:
         return documents
     
     def can_load(self, source: str) -> bool:
-        """Check if source is a valid URL."""
+        # CHECKS IF THE URL IS GENUINE"
         try:
             result = urlparse(source)
             return all([result.scheme in ("http", "https"), result.netloc])
@@ -194,42 +152,19 @@ class WebLoader:
         return f"web_{content_hash}"
 
 
-# ============== Document Loader ==============
-
+#Document Loader
 class DocumentLoader:
-    """
-    Load content from various document formats using LangChain loaders.
-    
-    Supports:
-    - Plain text (.txt)
-    - Markdown (.md)
-    - Microsoft Word (.docx)
-    - HTML (.html, .htm)
-    """
-    
+    "Load data from various document like- Plain text(.txt),Markdown-(.md),Word-(.docx),HTML"
     SUPPORTED_EXTENSIONS = {".txt", ".md", ".docx", ".doc", ".html", ".htm"}
-    
     def __init__(self, config: Optional[RAGConfig] = None):
         self.config = config or get_config()
     
     def load(self, source: str) -> List[Document]:
-        """
-        Load content from a document file.
-        
-        Args:
-            source: Path to document file
-            
-        Returns:
-            List of LangChain Document objects
-        """
         path = Path(source)
-        
         if not path.exists():
             raise FileNotFoundError(f"File not found: {source}")
-        
         extension = path.suffix.lower()
-        
-        # Route to appropriate LangChain loader
+
         if extension in (".txt", ".md"):
             documents = self._load_text(path)
         elif extension in (".docx", ".doc"):
@@ -239,7 +174,6 @@ class DocumentLoader:
         else:
             raise ValueError(f"Unsupported file type: {extension}")
         
-        # Enrich metadata
         file_size_mb = path.stat().st_size / (1024 * 1024)
         for i, doc in enumerate(documents):
             doc.metadata.update({
@@ -254,10 +188,7 @@ class DocumentLoader:
         return documents
     
     def _load_text(self, path: Path) -> List[Document]:
-        """Load text/markdown file."""
         from langchain_community.document_loaders import TextLoader
-        
-        # Try different encodings
         for encoding in ["utf-8", "utf-8-sig", "latin-1", "cp1252"]:
             try:
                 loader = TextLoader(str(path), encoding=encoding)
@@ -268,7 +199,6 @@ class DocumentLoader:
         raise ValueError("Could not decode file with supported encodings")
     
     def _load_docx(self, path: Path) -> List[Document]:
-        """Load Word document."""
         try:
             from langchain_community.document_loaders import Docx2txtLoader
         except ImportError:
@@ -278,30 +208,21 @@ class DocumentLoader:
         return loader.load()
     
     def _load_html(self, path: Path) -> List[Document]:
-        """Load HTML file."""
         from langchain_community.document_loaders import BSHTMLLoader
-        
         loader = BSHTMLLoader(str(path))
         return loader.load()
     
     def can_load(self, source: str) -> bool:
-        """Check if source is a supported document type."""
         path = Path(source)
         return path.suffix.lower() in self.SUPPORTED_EXTENSIONS and path.exists()
     
     def _generate_doc_id(self, source: str, index: int = 0) -> str:
-        """Generate unique document ID."""
         content_hash = hashlib.md5(f"{source}:{index}".encode()).hexdigest()[:12]
         return f"doc_{content_hash}"
 
 
-# ============== Directory Loader ==============
-
+#DIRECTORY LOADER
 class DirectoryLoader:
-    """
-    Load all supported documents from a directory using LangChain.
-    """
-    
     def __init__(self, config: Optional[RAGConfig] = None):
         self.config = config or get_config()
         self.pdf_loader = PDFLoader(config)
@@ -313,23 +234,8 @@ class DirectoryLoader:
         recursive: bool = True,
         glob_pattern: str = "**/*"
     ) -> List[Document]:
-        """
-        Load all supported files from a directory.
-        
-        Args:
-            directory: Path to directory
-            recursive: Whether to search subdirectories
-            glob_pattern: Glob pattern for file matching
-            
-        Returns:
-            List of LangChain Document objects
-        """
         from langchain_community.document_loaders import DirectoryLoader as LCDirectoryLoader
-        from langchain_community.document_loaders import (
-            PyMuPDFLoader,
-            TextLoader,
-            Docx2txtLoader
-        )
+        from langchain_community.document_loaders import ( PyMuPDFLoader,TextLoader,Docx2txtLoader)
         
         dir_path = Path(directory)
         if not dir_path.exists():
@@ -356,7 +262,6 @@ class DirectoryLoader:
                 )
                 documents = loader.load()
                 
-                # Enrich metadata
                 for doc in documents:
                     doc.metadata["ingested_at"] = datetime.now().isoformat()
                     doc.metadata["source_type"] = Path(doc.metadata.get("source", "")).suffix.lstrip(".")
@@ -370,58 +275,24 @@ class DirectoryLoader:
         return all_documents
 
 
-# ============== Data Ingestion Pipeline ==============
-
+# DATA INGESTION PIPLEINE
 class DataIngestionPipeline:
-    """
-    Unified pipeline for data ingestion from multiple sources.
-    
-    Automatically selects the appropriate LangChain loader based on
-    the source type and handles batch processing.
-    
-    Usage:
-        pipeline = DataIngestionPipeline()
-        
-        # Single source
-        result = pipeline.ingest("path/to/file.pdf")
-        
-        # Multiple sources
-        result = pipeline.ingest_batch([
-            "path/to/file.pdf",
-            "https://example.com/page",
-            "path/to/doc.txt"
-        ])
-        
-        # Directory
-        result = pipeline.ingest_directory("path/to/docs")
-    """
-    
+
     def __init__(self, config: Optional[RAGConfig] = None):
         self.config = config or get_config()
         
-        # Initialize loaders
         self.pdf_loader = PDFLoader(config)
         self.web_loader = WebLoader(config)
         self.doc_loader = DocumentLoader(config)
         self.dir_loader = DirectoryLoader(config)
         
-        # Track ingested documents
         self.ingested_docs: Dict[str, Document] = {}
     
     def ingest(self, source: str) -> IngestionResult:
-        """
-        Ingest a single source.
-        
-        Args:
-            source: File path or URL to ingest
-            
-        Returns:
-            IngestionResult with ingested documents
-        """
+
         result = IngestionResult(success=False)
         
         try:
-            # Determine loader and load
             if self.web_loader.can_load(source):
                 documents = self.web_loader.load(source)
             elif self.pdf_loader.can_load(source):
@@ -432,7 +303,6 @@ class DataIngestionPipeline:
                 result.errors.append(f"No loader available for: {source}")
                 return result
             
-            # Track and deduplicate
             for doc in documents:
                 doc_id = doc.metadata.get("doc_id", str(hash(doc.page_content[:100])))
                 if doc_id not in self.ingested_docs:
@@ -452,15 +322,6 @@ class DataIngestionPipeline:
         return result
     
     def ingest_batch(self, sources: List[str]) -> IngestionResult:
-        """
-        Ingest multiple sources.
-        
-        Args:
-            sources: List of file paths or URLs
-            
-        Returns:
-            Combined IngestionResult
-        """
         combined_result = IngestionResult(success=True)
         
         for source in sources:
@@ -480,14 +341,8 @@ class DataIngestionPipeline:
         
         return combined_result
     
-    def ingest_directory(
-        self,
-        directory: str,
-        recursive: bool = True
-    ) -> IngestionResult:
-        """
-        Ingest all supported files from a directory.
-        """
+    def ingest_directory(self,directory: str,recursive: bool = True) -> IngestionResult:
+
         result = IngestionResult(success=False)
         
         try:
@@ -512,52 +367,25 @@ class DataIngestionPipeline:
         return result
     
     def get_all_documents(self) -> List[Document]:
-        """Get all ingested documents."""
         return list(self.ingested_docs.values())
     
     def clear(self):
-        """Clear all ingested documents."""
         self.ingested_docs.clear()
         logger.info("Cleared all ingested documents")
 
-
-# ============== Convenience Functions ==============
-
+#CONVENIENCE FUNCTIONS
 def load_pdf(path: str) -> List[Document]:
-    """Convenience function to load a PDF file."""
     return PDFLoader().load(path)
 
-
 def load_url(url: str) -> List[Document]:
-    """Convenience function to load a web URL."""
     return WebLoader().load(url)
 
-
 def load_urls(urls: List[str]) -> List[Document]:
-    """Convenience function to load multiple web URLs."""
     return WebLoader().load_multiple(urls)
 
-
 def load_document(path: str) -> List[Document]:
-    """Convenience function to load a document file."""
     return DocumentLoader().load(path)
 
-
 def load_directory(directory: str, recursive: bool = True) -> List[Document]:
-    """Convenience function to load all files from a directory."""
     return DirectoryLoader().load(directory, recursive=recursive)
-
-
-if __name__ == "__main__":
-    # Example usage
-    logging.basicConfig(level=logging.INFO)
     
-    pipeline = DataIngestionPipeline()
-    
-    # Example: ingest multiple sources
-    # result = pipeline.ingest_batch([
-    #     "path/to/document.pdf",
-    #     "https://example.com/article",
-    #     "path/to/readme.md"
-    # ])
-    # print(f"Ingested {len(result.documents)} documents")

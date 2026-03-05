@@ -3,23 +3,13 @@ Configuration management for the RAG system.
 
 Supports environment variables and .env file loading.
 """
-
 import os
 from typing import Literal, Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
-
 class RAGConfig(BaseSettings):
-    """
-    RAG System Configuration.
-    
-    All settings can be overridden via environment variables.
-    Example: RAG_OLLAMA_BASE_URL=http://localhost:11434
-    """
-    
-    # ============== LLM Provider Settings ==============
-    
+    # LLM Provider Settings
     # Ollama Configuration
     ollama_base_url: str = Field(
         default="http://localhost:11434",
@@ -53,9 +43,7 @@ class RAGConfig(BaseSettings):
         default="ollama",
         description="Primary LLM provider"
     )
-    
-    # ============== Chunking Settings ==============
-    
+    # Chunking Settings
     chunk_size: int = Field(
         default=512,
         description="Target chunk size in tokens"
@@ -76,9 +64,7 @@ class RAGConfig(BaseSettings):
         default=0.5,
         description="Similarity threshold for semantic chunking (0-1)"
     )
-    
-    # ============== Vector Store Settings ==============
-    
+    #Vector Store Settings
     vector_store_path: str = Field(
         default="./data/vectorstore",
         description="Path for ChromaDB persistence"
@@ -87,9 +73,7 @@ class RAGConfig(BaseSettings):
         default="customer_support_kb",
         description="ChromaDB collection name"
     )
-    
-    # ============== Retrieval Settings ==============
-    
+    #Retrieval Settings
     top_k_retrieval: int = Field(
         default=10,
         description="Number of documents to retrieve initially"
@@ -110,9 +94,7 @@ class RAGConfig(BaseSettings):
         default=True,
         description="Enable LLM-based re-ranking"
     )
-    
-    # ============== Data Ingestion Settings ==============
-    
+    #Data Ingestion Settings
     data_storage_path: str = Field(
         default="./data/documents",
         description="Path for storing ingested documents"
@@ -125,9 +107,7 @@ class RAGConfig(BaseSettings):
         default=[".pdf", ".docx", ".doc", ".txt", ".md", ".html"],
         description="Supported file extensions"
     )
-    
-    # ============== Web Scraping Settings ==============
-    
+    #Web Scraping Settings
     web_request_timeout: int = Field(
         default=30,
         description="Timeout for web requests in seconds"
@@ -136,9 +116,7 @@ class RAGConfig(BaseSettings):
         default=1.0,
         description="Delay between web requests in seconds"
     )
-    
-    # ============== Service Settings ==============
-    
+    #Service Settings
     api_host: str = Field(
         default="0.0.0.0",
         description="API server host"
@@ -151,18 +129,13 @@ class RAGConfig(BaseSettings):
         default="INFO",
         description="Logging level"
     )
-    
     class Config:
         env_prefix = "RAG_"
         env_file = ".env"
         env_file_encoding = "utf-8"
         extra = "ignore"
 
-
 def get_config() -> RAGConfig:
-    """Get RAG configuration instance."""
     return RAGConfig()
 
-
-# Global config instance
 config = get_config()

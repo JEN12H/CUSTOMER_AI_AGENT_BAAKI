@@ -9,35 +9,10 @@ A robust, production-ready RAG system built with LangChain that provides:
 
 This package can be used as:
 1. A Python library/tool for agents
-2. A standalone REST API service
 
-Quick Start:
-    from rag import RAGService
-    
-    # Initialize
-    service = RAGService()
-    
-    # Ingest knowledge
-    service.ingest_pdf("docs/manual.pdf")
-    service.ingest_url("https://docs.example.com/faq")
-    
-    # Query
-    response = service.query("How do I reset my password?")
-    print(response.answer)
-
-As a LangChain Tool:
-    from rag import create_rag_tool
-    
-    rag_tool = create_rag_tool()
-    # Use in your agent's tool list
-
-As an API Service:
-    python -m rag.rag_service --serve --port 8000
 """
-
 from .config import RAGConfig, get_config
-
-# Data Ingestion
+#DATA INGESTION IMPORTS
 from .data_ingestion import (
     DataIngestionPipeline,
     PDFLoader,
@@ -52,7 +27,7 @@ from .data_ingestion import (
     load_directory,
 )
 
-# Embedding Generation
+#EMBEDDING GENERATION IMPORTS 
 from .embedding_generator import (
     EmbeddingGenerator,
     SemanticChunker,
@@ -62,26 +37,20 @@ from .embedding_generator import (
     embed_and_store,
 )
 
-# Hybrid Retrieval
+#HYBRID RETRIEVAL IMPORTS
 from .hybrid_retriever import (
     HybridRetriever,
-    BM25Retriever,
-    EnsembleRetriever,
     LLMReranker,
-    CrossEncoderReranker,
-    create_hybrid_retriever,
 )
 
-# RAG Service
+#RAG SERVICE IMPORTS
 from .rag_service import (
     RAGService,
     RAGResponse,
     create_rag_tool,
-    create_rag_tools,
-    create_api_app,
 )
 
-# Database (Supabase)
+#DATABASE(SUPABASE)IMPORTS
 from .database import (
     SupabaseClient,
     CustomerDB,
@@ -94,7 +63,7 @@ from .database import (
     classify_query_priority,
 )
 
-# Agent Tools
+#AGENT TOOLS IMPORTS
 from .agent_tools import (
     CustomerSupportToolkit,
     RAGTools,
@@ -134,18 +103,12 @@ __all__ = [
     
     # Retrieval
     "HybridRetriever",
-    "BM25Retriever",
-    "EnsembleRetriever",
     "LLMReranker",
-    "CrossEncoderReranker",
-    "create_hybrid_retriever",
     
     # Service
     "RAGService",
     "RAGResponse",
     "create_rag_tool",
-    "create_rag_tools",
-    "create_api_app",
     
     # Database
     "SupabaseClient",
