@@ -2,11 +2,11 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 import uvicorn
-from agentry import Agent
+from logicore.agents import Agent
+from demo import _load_system_prompt
 
 # Import tools and prompts from demo.py
 from demo import (
-    CUSTOMER_SUPPORT_SYSTEM_PROMPT,
     answer_faq,
     search_knowledge_base,
     add_to_knowledge_base,
@@ -30,9 +30,9 @@ app = FastAPI(
 agent = Agent(
     llm="ollama", 
     model="gpt-oss:20b-cloud",
-    system_message=CUSTOMER_SUPPORT_SYSTEM_PROMPT,
+    system_message=_load_system_prompt(),
     debug=True,
-    stream=False  # Disabled streaming for simple JSON REST responses
+    # stream=False  # Disabled streaming for simple JSON REST responses
 )
 
 # Register all the customer support tools
