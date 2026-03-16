@@ -3,16 +3,23 @@ name = "customer-agent"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "google-genai>=1.56.0",
+    "groq>=1.1.1",
     "langchain>=1.2.0",
     "langchain-chroma>=1.1.0",
     "langchain-ollama>=1.0.1",
-    "logicore>=0.1.1",
+    "logicore>=1.0.3",
+    "mcp>=1.26.0",
+    "openpyxl>=3.1.5",
+    "pandas>=3.0.1",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.12.0",
     "pymupdf>=1.26.7",
+    "pypdf>=6.8.0",
+    "python-docx>=1.2.0",
+    "python-pptx>=1.0.2",
     "supabase>=2.27.0",
     "uvicorn>=0.40.0",
 ]

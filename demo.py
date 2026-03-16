@@ -420,6 +420,9 @@ def add_to_knowledge_base(content: str,source_type: str = "text") -> Dict[str, A
             "error": str(e)
         }
 
+def token_callback(text):
+        # Print tokens as they arrive without newlines
+        print(text, end="", flush=True)
 # Load system prompt from markdown file (logicore auto-detects tools from signatures/docstrings)
 def _load_system_prompt() -> str:
     prompt_path = Path(__file__).parent / "system_prompt.md"
@@ -451,6 +454,8 @@ async def run_market_agent():
     agent.register_tool_from_function(log_query)
     agent.register_tool_from_function(get_customer_history)
     
+    agent.set_auto_approve_all(True)  # Enable auto-approval for ALL tools
+
     # The agent will now use the tool when appropriate
     print("\n=== Customer Support Agent Ready ===")
     print("Type 'quit' or 'exit' to stop.\n")
@@ -470,7 +475,7 @@ async def run_market_agent():
         try:
             # generate_walkthrough=False disables the extra 'Walkthrough Summary' LLM call
             # that fires after every response, which doubles latency and garbles the terminal.
-            response = await agent.chat(user_input, generate_walkthrough=False)
+            response = await agent.chat(user_input, generate_walkthrough=False,stream=True,callbacks={"on_token": token_callback})
             print(f"\nAgent: {response}\n")
         except KeyboardInterrupt:
             # Ctrl+C pressed while the LLM/Ollama HTTP socket is blocking
